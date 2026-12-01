@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Admin - CBT Bimbel</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <h2 class="brand">CBT Bimbel · Admin</h2>
+    <div><span class="who" id="whoami"></span><a href="#" class="logout" onclick="logout()">Keluar</a></div>
+  </div>
+  <div class="shell">
+    <h1>Kelola Pengguna</h1>
+
+    <div class="card">
+      <h3>Tambah Pengguna</h3>
+      <label>Nama</label><input id="nama">
+      <label>Email</label><input id="email" type="email">
+      <label>Kata Sandi Sementara</label><input id="password" type="text">
+      <label>Peran</label>
+      <select id="role">
+        <option value="siswa">Siswa</option>
+        <option value="pengajar">Pengajar</option>
+        <option value="admin">Admin</option>
+      </select>
+      <label>Kelas (opsional, untuk siswa)</label><input id="kelas">
+      <div style="margin-top:16px"><button onclick="tambah()">Tambah Pengguna</button></div>
+      <div id="formMsg"></div>
+    </div>
+
+    <h3>Daftar Pengguna</h3>
+    <div id="list">Memuat...</div>
+
+    <p class="hint">Tautan ke <a href="../pengajar/dashboard.html">menu Pengajar</a> (admin juga bisa kelola bank soal &amp; ujian).</p>
+  </div>
+
+<script src="../js/api.js"></script>
+<script>
+const user = requireRole(['admin']);
+document.getElementById('whoami').textContent = user ? user.nama : '';
+
+async function tambah() {
+  const msg = document.getElementById('formMsg');
+  msg.innerHTML = '';
+  const u = {
+    nama: document.getElementById('nama').value.trim(),
+    email: document.getElementById('email').value.trim(),
+    password: document.getElementById('password').value,
+    role: document.getElementById('role').value,
+    kelas: document.getElementById('kelas').value.trim()
+  };
+  if (!u.nama || !u.email || !u.password) { msg.innerHTML = '<div class="error-msg">Nama, email, dan kata sandi wajib diisi</div>'; return; }
+  try {
+    await api('addUser', { user: u });
+    ['nama','email','password','kelas'].forEach(id => document.getElementById(id).value = '');
+    await load();
+  } catch (err) {
+    msg.innerHTML = '<div class="error-msg">' + err.message + '</div>';
+  }
+}
+
+async function load() {
+  const el = document.getElementById('list');
+  const users = await api('listUsers', {});
+  el.innerHTML = `<table>
+    <thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th>Kelas</th><th></th></tr></thead>
+    <tbody>
+      ${users.map(u => `<tr>
+        <td>${u.nama}</td><td>${u.email}</td><td><span class="badge">${u.role}</span></td><td>${u.kelas || '-'}</td>
+        <td><button class="danger" onclick="hapus(${u.id})">Hapus</button></td>
+      </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+async function hapus(id) {
+  if (!confirm('Hapus pengguna ini?')) return;
+  await api('deleteUser', { id });
+  await load();
+}
+
+load();
+</script>
+</body>
+</html>

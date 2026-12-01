@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mengerjakan Ujian - CBT Bimbel</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="timer" id="timerBar">Memuat ujian...</div>
+  <div class="shell" id="examShell" style="display:none">
+    <h1 id="namaPaket"></h1>
+    <p class="hint" id="warningText"></p>
+    <div id="questions"></div>
+    <div class="card" style="text-align:center">
+      <button id="submitBtn" onclick="kirimUjian()">Selesai &amp; Kumpulkan</button>
+    </div>
+  </div>
+
+<script src="../js/api.js"></script>
+<script>
+const user = requireRole(['siswa']);
+const params = new URLSearchParams(window.location.search);
+const examId = params.get('examId');
+let state = null;
+let timerInterval = null;
+let tabSwitchCount = 0;
+
+async function init() {
+  try {
+    state = await api('startExam', { examPackageId: examId });
+    document.getElementById('namaPaket').textContent = state.namaPaket;
+    renderQuestions();
+    startTimer(state.sisaDetik);
+    document.getElementById('examShell').style.display = 'block';
+  } catch (err) {
+    document.getElementById('timerBar').textContent = 'Gagal memuat: ' + err.message;
+  }
+}
+
+function renderQuestions() {
+  const el = document.getElementById('questions');
+  el.innerHTML = state.questions.map((q, idx) => {
+    const saved = state.jawabanTersimpan[q.id] || '';
+    let body = '';
+    if (q.tipe === 'pg') {
+      ['a', 'b', 'c', 'd'].forEach(opt => {
+        const text = q['pilihan_' + opt];
+        if (!text) return;
+        const checked = saved === opt ? 'checked' : '';
+        body += `
+          <label class="option">
+            <input type="radio" name="q_${q.id}" value="${opt}" ${checked}
+              onchange="jawab(${q.id}, '${opt}')">
+            <span><strong>${opt.toUpperCase()}.</strong> ${text}</span>
+          </label>`;
+      });
+    } else {
+      body = `<textarea rows="5" placeholder="Tulis jawaban Anda..."
+        onblur="jawab(${q.id}, this.value)">${saved}</textarea>`;
+    }
+    return `
+      <div class="question-block">
+        <div class="qno">Soal ${idx + 1} dari ${state.questions.length}</div>
+        <p>${q.pertanyaan}</p>
+        ${body}
+      </div>`;
+  }).join('');
+}
+
+let saveTimers = {};
+function jawab(questionId, value) {
+  // debounce dikit biar nggak spam request tiap ketikan essay
+  clearTimeout(saveTimers[questionId]);
+  saveTimers[questionId] = setTimeout(() => {
+    api('saveAnswer', { sessionId: state.sessionId, questionId, jawaban: value }).catch(() => {});
+  }, 400);
+}
+
+function startTimer(sisaDetik) {
+  let sisa = sisaDetik;
+  const bar = document.getElementById('timerBar');
+  const tick = () => {
+    bar.textContent = 'Sisa waktu: ' + fmtTime(sisa);
+    bar.classList.toggle('warn', sisa <= 60);
+    if (sisa <= 0) {
+      clearInterval(timerInterval);
+      kirimUjian(true);
+      return;
+    }
+    sisa--;
+  };
+  tick();
+  timerInterval = setInterval(tick, 1000);
+}
+
+async function kirimUjian(otomatis) {
+  if (!otomatis && !confirm('Yakin sudah selesai? Jawaban tidak bisa diubah lagi setelah dikumpulkan.')) return;
+  clearInterval(timerInterval);
+  document.getElementById('submitBtn').disabled = true;
+  try {
+    const hasil = await api('submitExam', { sessionId: state.sessionId });
+    window.location.href = 'hasil.html?done=1';
+  } catch (err) {
+    alert('Gagal mengumpulkan: ' + err.message + '\nCoba lagi.');
+    document.getElementById('submitBtn').disabled = false;
+  }
+}
+
+// --- Anti-cheat dasar: deteksi pindah tab / minimize ---
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state) {
+    tabSwitchCount++;
+    api('logProctorEvent', { sessionId: state.sessionId, event: 'tab_switch' }).catch(() => {});
+    document.getElementById('warningText').textContent =
+      '⚠ Anda terdeteksi berpindah tab/aplikasi (' + tabSwitchCount + 'x). Aktivitas ini tercatat.';
+  }
+});
+window.addEventListener('beforeunload', (e) => {
+  if (state) { e.preventDefault(); e.returnValue = ''; }
+});
+
+init();
+</script>
+</body>
+</html>

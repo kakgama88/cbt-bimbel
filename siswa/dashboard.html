@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Siswa - CBT Bimbel</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <h2 class="brand">CBT Bimbel</h2>
+    <div>
+      <span class="who" id="whoami"></span>
+      <a href="#" class="logout" onclick="logout()">Keluar</a>
+    </div>
+  </div>
+  <div class="shell">
+    <div class="tabs">
+      <a href="dashboard.html" class="active">Ujian Tersedia</a>
+      <a href="hasil.html">Hasil Saya</a>
+    </div>
+    <h1>Ujian Tersedia</h1>
+    <div id="list">Memuat...</div>
+  </div>
+
+<script src="../js/api.js"></script>
+<script>
+const user = requireRole(['siswa']);
+document.getElementById('whoami').textContent = user ? (user.nama + ' · ' + (user.kelas || '')) : '';
+
+async function load() {
+  const el = document.getElementById('list');
+  try {
+    const exams = await api('listAvailableExams', {});
+    if (!exams.length) {
+      el.innerHTML = '<div class="empty-state">Belum ada ujian yang dibuka untuk Anda saat ini.</div>';
+      return;
+    }
+    el.innerHTML = exams.map(ex => `
+      <div class="card card-row">
+        <div>
+          <strong>${ex.nama_paket}</strong>
+          <div class="hint">Durasi ${ex.durasi_menit} menit</div>
+        </div>
+        <button onclick="mulai(${ex.id})">Mulai Ujian</button>
+      </div>
+    `).join('');
+  } catch (err) {
+    el.innerHTML = '<div class="error-msg">' + err.message + '</div>';
+  }
+}
+
+function mulai(examId) {
+  if (!confirm('Ujian akan dimulai dan waktu langsung berjalan. Lanjutkan?')) return;
+  window.location.href = 'exam.html?examId=' + examId;
+}
+
+load();
+</script>
+</body>
+</html>

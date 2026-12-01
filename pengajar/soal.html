@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bank Soal - CBT Bimbel</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <h2 class="brand">CBT Bimbel · Pengajar</h2>
+    <div><span class="who" id="whoami"></span><a href="#" class="logout" onclick="logout()">Keluar</a></div>
+  </div>
+  <div class="shell">
+    <div class="tabs">
+      <a href="dashboard.html">Ringkasan</a>
+      <a href="soal.html" class="active">Bank Soal</a>
+      <a href="ujian.html">Paket Ujian</a>
+      <a href="grading.html">Nilai Essay</a>
+    </div>
+    <h1>Bank Soal</h1>
+
+    <div class="card">
+      <h3>Tambah Soal Baru</h3>
+      <label>Mata Pelajaran</label>
+      <div style="display:flex; gap:8px">
+        <select id="subjectId" style="flex:1"></select>
+        <button class="secondary" onclick="tambahMapel()" type="button">+ Mapel Baru</button>
+      </div>
+
+      <label>Tipe Soal</label>
+      <select id="tipe" onchange="toggleTipe()">
+        <option value="pg">Pilihan Ganda</option>
+        <option value="essay">Essay</option>
+      </select>
+
+      <label>Pertanyaan</label>
+      <textarea id="pertanyaan" rows="3"></textarea>
+
+      <div id="pgFields">
+        <label>Pilihan A</label><input id="pilihan_a">
+        <label>Pilihan B</label><input id="pilihan_b">
+        <label>Pilihan C</label><input id="pilihan_c">
+        <label>Pilihan D</label><input id="pilihan_d">
+        <label>Jawaban Benar (a/b/c/d)</label><input id="jawaban_benar" maxlength="1">
+      </div>
+
+      <label>Level Kesulitan</label>
+      <select id="level">
+        <option value="mudah">Mudah</option>
+        <option value="sedang">Sedang</option>
+        <option value="sulit">Sulit</option>
+      </select>
+
+      <div style="margin-top:16px">
+        <button onclick="simpanSoal()">Simpan Soal</button>
+      </div>
+      <div id="formMsg"></div>
+    </div>
+
+    <h3>Daftar Soal</h3>
+    <div id="list">Memuat...</div>
+  </div>
+
+<script src="../js/api.js"></script>
+<script>
+const user = requireRole(['pengajar', 'admin']);
+document.getElementById('whoami').textContent = user ? user.nama : '';
+
+let subjects = [];
+
+function toggleTipe() {
+  document.getElementById('pgFields').style.display =
+    document.getElementById('tipe').value === 'pg' ? 'block' : 'none';
+}
+
+async function loadSubjects() {
+  subjects = await api('listSubjects', {});
+  const sel = document.getElementById('subjectId');
+  sel.innerHTML = subjects.map(s => `<option value="${s.id}">${s.nama_mapel}</option>`).join('');
+}
+
+async function tambahMapel() {
+  const nama = prompt('Nama mata pelajaran baru:');
+  if (!nama) return;
+  await api('addSubject', { nama_mapel: nama });
+  await loadSubjects();
+}
+
+async function simpanSoal() {
+  const msg = document.getElementById('formMsg');
+  msg.innerHTML = '';
+  const question = {
+    subject_id: document.getElementById('subjectId').value,
+    tipe: document.getElementById('tipe').value,
+    pertanyaan: document.getElementById('pertanyaan').value.trim(),
+    pilihan_a: document.getElementById('pilihan_a').value,
+    pilihan_b: document.getElementById('pilihan_b').value,
+    pilihan_c: document.getElementById('pilihan_c').value,
+    pilihan_d: document.getElementById('pilihan_d').value,
+    jawaban_benar: document.getElementById('jawaban_benar').value.trim().toLowerCase(),
+    level: document.getElementById('level').value
+  };
+  if (!question.pertanyaan) { msg.innerHTML = '<div class="error-msg">Pertanyaan tidak boleh kosong</div>'; return; }
+  try {
+    await api('addQuestion', { question });
+    document.getElementById('pertanyaan').value = '';
+    ['pilihan_a','pilihan_b','pilihan_c','pilihan_d','jawaban_benar'].forEach(id => document.getElementById(id).value = '');
+    await loadQuestions();
+  } catch (err) {
+    msg.innerHTML = '<div class="error-msg">' + err.message + '</div>';
+  }
+}
+
+async function loadQuestions() {
+  const el = document.getElementById('list');
+  const questions = await api('listQuestions', {});
+  if (!questions.length) { el.innerHTML = '<div class="empty-state">Belum ada soal.</div>'; return; }
+  el.innerHTML = `<table>
+    <thead><tr><th>Mapel</th><th>Tipe</th><th>Pertanyaan</th><th>Level</th><th></th></tr></thead>
+    <tbody>
+      ${questions.map(q => {
+        const mapel = subjects.find(s => String(s.id) === String(q.subject_id));
+        return `<tr>
+          <td>${mapel ? mapel.nama_mapel : '-'}</td>
+          <td><span class="badge">${q.tipe}</span></td>
+          <td>${q.pertanyaan.slice(0, 60)}${q.pertanyaan.length > 60 ? '…' : ''}</td>
+          <td>${q.level}</td>
+          <td><button class="danger" onclick="hapus(${q.id})">Hapus</button></td>
+        </tr>`;
+      }).join('')}
+    </tbody>
+  </table>`;
+}
+
+async function hapus(id) {
+  if (!confirm('Hapus soal ini?')) return;
+  await api('deleteQuestion', { id });
+  await loadQuestions();
+}
+
+(async () => {
+  await loadSubjects();
+  await loadQuestions();
+  toggleTipe();
+})();
+</script>
+</body>
+</html>

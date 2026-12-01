@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nilai Essay - CBT Bimbel</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <h2 class="brand">CBT Bimbel · Pengajar</h2>
+    <div><span class="who" id="whoami"></span><a href="#" class="logout" onclick="logout()">Keluar</a></div>
+  </div>
+  <div class="shell">
+    <div class="tabs">
+      <a href="dashboard.html">Ringkasan</a>
+      <a href="soal.html">Bank Soal</a>
+      <a href="ujian.html">Paket Ujian</a>
+      <a href="grading.html" class="active">Nilai Essay</a>
+    </div>
+    <h1>Jawaban Essay Menunggu Penilaian</h1>
+    <div id="list">Memuat...</div>
+  </div>
+
+<script src="../js/api.js"></script>
+<script>
+const user = requireRole(['pengajar', 'admin']);
+document.getElementById('whoami').textContent = user ? user.nama : '';
+
+async function load() {
+  const el = document.getElementById('list');
+  const items = await api('listPendingEssays', {});
+  if (!items.length) { el.innerHTML = '<div class="empty-state">Tidak ada jawaban essay yang menunggu dinilai.</div>'; return; }
+  el.innerHTML = items.map(it => `
+    <div class="card">
+      <div class="hint">Siswa: ${it.namaSiswa}</div>
+      <p><strong>${it.pertanyaan}</strong></p>
+      <p style="white-space:pre-wrap">${it.jawabanSiswa || '(kosong)'}</p>
+      <div style="display:flex; gap:8px; align-items:center">
+        <input type="number" min="0" max="10" placeholder="Skor 0-10" id="skor_${it.answerId}" style="width:120px">
+        <button onclick="beriNilai(${it.answerId})">Simpan Nilai</button>
+      </div>
+    </div>`).join('');
+}
+
+async function beriNilai(answerId) {
+  const val = Number(document.getElementById('skor_' + answerId).value);
+  if (isNaN(val) || val < 0 || val > 10) { alert('Skor harus 0-10'); return; }
+  await api('gradeEssay', { answerId, skor: val });
+  await load();
+}
+
+load();
+</script>
+</body>
+</html>

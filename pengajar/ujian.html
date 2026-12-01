@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paket Ujian - CBT Bimbel</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <h2 class="brand">CBT Bimbel · Pengajar</h2>
+    <div><span class="who" id="whoami"></span><a href="#" class="logout" onclick="logout()">Keluar</a></div>
+  </div>
+  <div class="shell">
+    <div class="tabs">
+      <a href="dashboard.html">Ringkasan</a>
+      <a href="soal.html">Bank Soal</a>
+      <a href="ujian.html" class="active">Paket Ujian</a>
+      <a href="grading.html">Nilai Essay</a>
+    </div>
+    <h1>Paket Ujian</h1>
+
+    <div class="card">
+      <h3>Buat Paket Ujian Baru</h3>
+      <label>Nama Paket</label>
+      <input id="namaPaket" placeholder="Contoh: Try Out Matematika Bab 3">
+      <label>Mata Pelajaran</label>
+      <select id="subjectId"></select>
+      <label>Durasi (menit)</label>
+      <input id="durasi" type="number" value="60">
+      <label>Pilih Soal</label>
+      <div id="questionPicker" class="hint">Memuat soal...</div>
+      <div style="margin-top:16px">
+        <button onclick="simpanPaket()">Buat Paket Ujian</button>
+      </div>
+      <div id="formMsg"></div>
+    </div>
+
+    <h3>Daftar Paket Ujian</h3>
+    <div id="list">Memuat...</div>
+  </div>
+
+<script src="../js/api.js"></script>
+<script>
+const user = requireRole(['pengajar', 'admin']);
+document.getElementById('whoami').textContent = user ? user.nama : '';
+
+let subjects = [], questions = [];
+
+async function loadSubjects() {
+  subjects = await api('listSubjects', {});
+  document.getElementById('subjectId').innerHTML =
+    subjects.map(s => `<option value="${s.id}">${s.nama_mapel}</option>`).join('');
+  document.getElementById('subjectId').addEventListener('change', renderPicker);
+}
+
+async function loadQuestionsForPicker() {
+  questions = await api('listQuestions', {});
+  renderPicker();
+}
+
+function renderPicker() {
+  const subjectId = document.getElementById('subjectId').value;
+  const filtered = questions.filter(q => String(q.subject_id) === String(subjectId));
+  const el = document.getElementById('questionPicker');
+  if (!filtered.length) { el.innerHTML = '<p class="hint">Belum ada soal untuk mapel ini.</p>'; return; }
+  el.innerHTML = filtered.map(q => `
+    <label class="option">
+      <input type="checkbox" value="${q.id}" class="qpick">
+      <span>[${q.tipe}] ${q.pertanyaan.slice(0, 70)}</span>
+    </label>`).join('');
+}
+
+async function simpanPaket() {
+  const msg = document.getElementById('formMsg');
+  msg.innerHTML = '';
+  const selected = Array.from(document.querySelectorAll('.qpick:checked')).map(el => el.value);
+  if (!selected.length) { msg.innerHTML = '<div class="error-msg">Pilih minimal 1 soal</div>'; return; }
+  const pkg = {
+    nama_paket: document.getElementById('namaPaket').value.trim(),
+    subject_id: document.getElementById('subjectId').value,
+    durasi_menit: Number(document.getElementById('durasi').value) || 60,
+    question_ids: selected.join(','),
+    status: 'aktif'
+  };
+  if (!pkg.nama_paket) { msg.innerHTML = '<div class="error-msg">Nama paket wajib diisi</div>'; return; }
+  try {
+    await api('createExamPackage', { pkg });
+    document.getElementById('namaPaket').value = '';
+    await loadPackages();
+  } catch (err) {
+    msg.innerHTML = '<div class="error-msg">' + err.message + '</div>';
+  }
+}
+
+async function loadPackages() {
+  const el = document.getElementById('list');
+  const packages = await api('listExamPackages', {});
+  if (!packages.length) { el.innerHTML = '<div class="empty-state">Belum ada paket ujian.</div>'; return; }
+  el.innerHTML = packages.map(p => `
+    <div class="card card-row">
+      <div>
+        <strong>${p.nama_paket}</strong>
+        <div class="hint">${p.durasi_menit} menit · ${String(p.question_ids).split(',').length} soal</div>
+      </div>
+      <div>
+        <span class="badge">${p.status}</span>
+        <button class="secondary" onclick="toggleStatus(${p.id}, '${p.status}')">
+          ${p.status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan'}
+        </button>
+      </div>
+    </div>`).join('');
+}
+
+async function toggleStatus(id, current) {
+  await api('updateExamPackage', { pkg: { id, status: current === 'aktif' ? 'nonaktif' : 'aktif' } });
+  await loadPackages();
+}
+
+(async () => {
+  await loadSubjects();
+  await loadQuestionsForPicker();
+  await loadPackages();
+})();
+</script>
+</body>
+</html>

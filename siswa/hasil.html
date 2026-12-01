@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hasil Saya - CBT Bimbel</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <h2 class="brand">CBT Bimbel</h2>
+    <div>
+      <span class="who" id="whoami"></span>
+      <a href="#" class="logout" onclick="logout()">Keluar</a>
+    </div>
+  </div>
+  <div class="shell">
+    <div class="tabs">
+      <a href="dashboard.html">Ujian Tersedia</a>
+      <a href="hasil.html" class="active">Hasil Saya</a>
+    </div>
+    <h1>Hasil Ujian Saya</h1>
+    <div id="doneMsg"></div>
+    <div id="list">Memuat...</div>
+  </div>
+
+<script src="../js/api.js"></script>
+<script>
+const user = requireRole(['siswa']);
+document.getElementById('whoami').textContent = user ? (user.nama + ' · ' + (user.kelas || '')) : '';
+
+if (new URLSearchParams(window.location.search).get('done')) {
+  document.getElementById('doneMsg').innerHTML =
+    '<div class="card" style="border-color:var(--primary)">Ujian berhasil dikumpulkan. Nilai essay (jika ada) akan tampil setelah dinilai pengajar.</div>';
+}
+
+async function load() {
+  const el = document.getElementById('list');
+  try {
+    const results = await api('getMyResults', {});
+    if (!results.length) {
+      el.innerHTML = '<div class="empty-state">Belum ada riwayat ujian.</div>';
+      return;
+    }
+    el.innerHTML = `
+      <table>
+        <thead><tr><th>Paket Ujian</th><th>Skor</th><th>Selesai</th></tr></thead>
+        <tbody>
+          ${results.map(r => `
+            <tr>
+              <td>${r.namaPaket}</td>
+              <td>${r.totalSkor} / ${r.maxSkor}</td>
+              <td>${new Date(r.selesaiAt).toLocaleString('id-ID')}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>`;
+  } catch (err) {
+    el.innerHTML = '<div class="error-msg">' + err.message + '</div>';
+  }
+}
+load();
+</script>
+</body>
+</html>

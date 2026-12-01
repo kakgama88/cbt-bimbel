@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login - CBT Bimbel</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <h1>CBT Bimbel</h1>
+      <p class="sub">Masuk dengan akun yang diberikan pembimbing Anda.</p>
+      <form id="loginForm">
+        <label for="email">Email</label>
+        <input type="email" id="email" required autocomplete="username">
+        <label for="password">Kata sandi</label>
+        <input type="password" id="password" required autocomplete="current-password">
+        <div style="margin-top:22px">
+          <button type="submit" id="submitBtn">Masuk</button>
+        </div>
+      </form>
+      <div id="errorBox"></div>
+    </div>
+  </div>
+
+<script src="js/api.js"></script>
+<script>
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('submitBtn');
+  const errorBox = document.getElementById('errorBox');
+  errorBox.innerHTML = '';
+  btn.disabled = true;
+  btn.textContent = 'Memeriksa...';
+  try {
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    const data = await api('login', { email, password });
+    setToken(data.token);
+    setUser(data.user);
+    const dest = { admin: 'admin/dashboard.html', pengajar: 'pengajar/dashboard.html', siswa: 'siswa/dashboard.html' }[data.user.role] || 'index.html';
+    window.location.href = dest;
+  } catch (err) {
+    errorBox.innerHTML = '<div class="error-msg">' + err.message + '</div>';
+    btn.disabled = false;
+    btn.textContent = 'Masuk';
+  }
+});
+
+// kalau sudah login, langsung redirect
+if (getToken() && getUser()) {
+  const dest = { admin: 'admin/dashboard.html', pengajar: 'pengajar/dashboard.html', siswa: 'siswa/dashboard.html' }[getUser().role];
+  if (dest) window.location.href = dest;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Pengajar - CBT Bimbel</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="topbar">
+    <h2 class="brand">CBT Bimbel · Pengajar</h2>
+    <div>
+      <span class="who" id="whoami"></span>
+      <a href="#" class="logout" onclick="logout()">Keluar</a>
+    </div>
+  </div>
+  <div class="shell">
+    <h1>Ringkasan</h1>
+    <div class="card">
+      <p>Gunakan menu di bawah untuk mengelola bank soal, membuat paket ujian, dan menilai jawaban essay.</p>
+      <div style="display:flex; gap:10px; margin-top:16px; flex-wrap:wrap">
+        <a class="btn" href="soal.html">Bank Soal</a>
+        <a class="btn" href="ujian.html">Paket Ujian</a>
+        <a class="btn" href="grading.html">Nilai Essay</a>
+      </div>
+    </div>
+  </div>
+<script src="../js/api.js"></script>
+<script>
+const user = requireRole(['pengajar', 'admin']);
+document.getElementById('whoami').textContent = user ? user.nama : '';
+</script>
+</body>
+</html>

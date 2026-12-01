@@ -2,7 +2,7 @@
  * Ganti URL ini dengan URL Web App hasil deploy Apps Script lu.
  * Contoh: https://script.google.com/macros/s/XXXXXXXX/exec
  */
-const API_URL = 'GANTI_DENGAN_URL_APPS_SCRIPT_LU';
+const API_URL = 'https://script.google.com/macros/s/AKfycbw-LI_3RpDwe599K5tkF3TQ2SG1SJzITxcXsxjI8shvq2CJVbOgkcLGrk9qHcmZjwEetg/exec';
 
 function getToken() {
   return localStorage.getItem('cbt_token');
